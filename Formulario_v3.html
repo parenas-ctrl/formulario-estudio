@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<!-- ============================================================
+     VERSIÓN 3 · 19 de diciembre de 2026
+     QUÉ HA CAMBIADO respecto a la versión 2:
+     - Bloque 7 (conexión): se añade un pequeño «traductor» (fetchSeguro)
+       que convierte las cabeceras del envío a un formato sencillo.
+       Evita el error «DataCloneError: Headers object could not be cloned»,
+       que aparece cuando la página se abre dentro de una vista previa.
+     - Nada más se ha tocado.
+     VERSIÓN 2: se corrigió la comprobación de configuración (bloque 8).
+     ============================================================ -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- No enviar a otras webs la dirección desde la que se llega a esta página -->
+<meta name="referrer" content="no-referrer">
+<title>Formulario del estudio</title>
+
+<!-- ============================================================
+     ESTILOS (CSS): solo definen el aspecto. No guardan ni envían datos.
+     Letra grande y botones altos para que se use bien con el dedo.
+     ============================================================ -->
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    font-size: 20px;
+    line-height: 1.5;
+    color: #1d2433;
+    background: #f3f5f9;
+  }
+  main {
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 16px;
+  }
+  .tarjeta {
+    background: #ffffff;
+    border-radius: 12px;
+    padding: 20px;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.15);
+  }
+  h1 { font-size: 1.35em; margin: 0 0 12px; }
+  p { margin: 0 0 14px; }
+  [hidden] { display: none !important; }
+
+  .campo { margin: 0 0 22px; border: 0; padding: 0; }
+  label, legend { display: block; font-weight: 600; margin-bottom: 8px; padding: 0; }
+  .opcional { font-weight: 400; color: #4a5568; }
+
+  select {
+    width: 100%;
+    font-size: 1em;
+    min-height: 56px;
+    padding: 10px;
+    border: 2px solid #5b6b86;
+    border-radius: 8px;
+    background: #ffffff;
+    color: inherit;
+  }
+  /* Botones de opción (Sí/No): cada uno ocupa una fila grande y fácil de tocar */
+  .opcion {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 56px;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+    border: 2px solid #5b6b86;
+    border-radius: 8px;
+    font-weight: 400;
+    cursor: pointer;
+  }
+  .opcion input { width: 28px; height: 28px; flex: none; }
+
+  .consentimiento { display: flex; gap: 12px; align-items: flex-start; font-weight: 600; cursor: pointer; }
+  .consentimiento input { width: 30px; height: 30px; flex: none; margin-top: 2px; }
+
+  button {
+    width: 100%;
+    min-height: 60px;
+    font-size: 1em;
+    font-weight: 700;
+    color: #ffffff;
+    background: #1e4fa3;
+    border: 0;
+    border-radius: 10px;
+    cursor: pointer;
+  }
+  button:disabled { background: #8a94a6; cursor: not-allowed; }
+  :focus-visible { outline: 4px solid #f2a900; outline-offset: 2px; }
+
+  .error { color: #a40000; font-weight: 600; margin: 6px 0 0; }
+  .aviso-general {
+    background: #fdecec;
+    border: 2px solid #a40000;
+    border-radius: 8px;
+    padding: 12px;
+    color: #7a0000;
+    margin-bottom: 16px;
+    font-weight: 600;
+  }
+  .codigo {
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 1.9em;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-align: center;
+    padding: 16px 8px;
+    margin: 16px 0;
+    background: #eef3fb;
+    border: 2px dashed #1e4fa3;
+    border-radius: 10px;
+    user-select: all;
+  }
+</style>
+</head>
+
+<body>
+<main>
+
+  <!-- ============================================================
+       PANTALLA 1 · INFORMACIÓN Y CONSENTIMIENTO
+       El texto está tal cual lo escribiste. La casilla es obligatoria:
+       el botón «Continuar» no se activa hasta que se marca.
+       ============================================================ -->
+  <section id="pantalla1" class="tarjeta" aria-labelledby="titulo1">
+    <h1 id="titulo1">Información y consentimiento</h1>
+    <p>En la siguiente encuesta, usted responderá a una serie de preguntas con información personal en relación orientación sexual y consumo de sustancias. Su realización es totalmente voluntaria y opcional. La duración estimada es de 15 minutos.</p>
+    <p>Al firmar este documento, usted consiente que sus datos sean empleados para el análisis en una investigación científica.</p>
+    <p>En caso de que desée revocar este consentimiento en cualquier momento, podrá hacerlo poniéndose en contacto con el equipo investigador. Sus datos serán eliminados del estudio sin ningún tipo de repercusión.</p>
+    <p>Muchas gracias.</p>
+
+    <label class="consentimiento" for="casilla_consentimiento">
+      <input type="checkbox" id="casilla_consentimiento">
+      <span>He leído la información y doy mi consentimiento.</span>
+    </label>
+
+    <button type="button" id="btn_continuar1" disabled>Continuar</button>
+  </section>
+
+  <!-- ============================================================
+       PANTALLA 2 · CÓDIGO DE PARTICIPANTE
+       Lo genera la propia página al azar. No se pide ningún dato personal.
+       ============================================================ -->
+  <section id="pantalla2" class="tarjeta" aria-labelledby="titulo2" hidden>
+    <h1 id="titulo2">Tu código de participante</h1>
+    <p>Este es tu código. Anótalo o haz una captura de pantalla y guárdalo: puede hacerte falta más adelante.</p>
+    <div class="codigo" id="codigo_visible" aria-live="polite"></div>
+    <button type="button" id="btn_continuar2">Continuar con las preguntas</button>
+  </section>
+
+  <!-- ============================================================
+       PANTALLA 3 · PREGUNTAS
+       Una pregunta por variable, en el orden del diccionario.
+       ============================================================ -->
+  <section id="pantalla3" class="tarjeta" aria-labelledby="titulo3" hidden>
+    <h1 id="titulo3">Preguntas</h1>
+
+    <!-- Aquí aparece un mensaje si el envío falla o falta algo -->
+    <div id="aviso_general" class="aviso-general" role="alert" hidden></div>
+
+    <form id="formulario" novalidate>
+
+      <!-- V1 · orientacion_sexual · obligatoria -->
+      <div class="campo">
+        <label for="orientacion_sexual">¿Cuál es tu orientación sexual?</label>
+        <select id="orientacion_sexual" name="orientacion_sexual" required>
+          <option value="">Elige una opción…</option>
+          <option value="0">Heterosexual</option>
+          <option value="1">Lesbiana</option>
+          <option value="2">Gay</option>
+          <option value="3">Bisexual</option>
+          <option value="4">Otro</option>
+          <option value="5">Prefiero no decirlo</option>
+        </select>
+        <p class="error" id="error_orientacion_sexual" hidden></p>
+      </div>
+
+      <!-- V2 · genero · obligatoriedad [PENDIENTE] en tu diccionario:
+           de momento es OPCIONAL (puede quedar sin responder). -->
+      <div class="campo">
+        <label for="genero">¿Cómo denominarías tu identidad de género? <span class="opcional">(opcional)</span></label>
+        <select id="genero" name="genero">
+          <option value="">Elige una opción…</option>
+          <option value="0">Hombre (cisgénero)</option>
+          <option value="1">Hombre (transgénero)</option>
+          <option value="2">Mujer (cisgénero)</option>
+          <option value="3">Mujer (transgénero)</option>
+          <option value="4">Agénero</option>
+          <option value="5">Género fluido</option>
+          <option value="6">No binarie</option>
+          <option value="7">Otra</option>
+          <option value="8">Prefiero no decirlo</option>
+        </select>
+        <p class="error" id="error_genero" hidden></p>
+      </div>
+
+      <!-- V3 · sexo_nacimiento · obligatoria
+           (en la etiqueta he corregido la errata «nacimeinto nacimiento») -->
+      <div class="campo">
+        <label for="sexo_nacimiento">¿Cuál es el sexo que se te asignó al nacimiento?</label>
+        <select id="sexo_nacimiento" name="sexo_nacimiento" required>
+          <option value="">Elige una opción…</option>
+          <option value="0">Hombre</option>
+          <option value="1">Mujer</option>
+          <option value="2">Intersexual</option>
+          <option value="3">Otro</option>
+          <option value="4">Prefiero no decirlo</option>
+        </select>
+        <p class="error" id="error_sexo_nacimiento" hidden></p>
+      </div>
+
+      <!-- V4 · chemsex_sino · obligatoria
+           ATENCIÓN: en tu diccionario Sí=0 y No=1 (al revés de lo habitual).
+           Se respeta: lo que ve la persona es «Sí»/«No»; lo que se guarda es 0/1. -->
+      <fieldset class="campo">
+        <legend>¿Alguna vez has practicado chemsex (uso sexualizado de drogas)?</legend>
+        <label class="opcion"><input type="radio" name="chemsex_sino" value="0"> Sí</label>
+        <label class="opcion"><input type="radio" name="chemsex_sino" value="1"> No</label>
+        <p class="error" id="error_chemsex_sino" hidden></p>
+      </fieldset>
+
+      <!-- V5 · consientimiento_sino · obligatoria
+           Se guarda como verdadero (Sí) o falso (No). -->
+      <fieldset class="campo">
+        <legend>¿Consientes que estos datos que han proporcionado sean empleados para una investigación científica?</legend>
+        <label class="opcion"><input type="radio" name="consientimiento_sino" value="si"> Sí</label>
+        <label class="opcion"><input type="radio" name="consientimiento_sino" value="no"> No</label>
+        <p class="error" id="error_consientimiento_sino" hidden></p>
+      </fieldset>
+
+      <button type="submit" id="btn_enviar">Enviar</button>
+    </form>
+  </section>
+
+  <!-- ============================================================
+       PANTALLA DE CONFIRMACIÓN (solo se ve si el envío ha funcionado)
+       ============================================================ -->
+  <section id="pantalla_final" class="tarjeta" aria-labelledby="titulo_final" hidden>
+    <h1 id="titulo_final">Respuestas enviadas</h1>
+    <p>Muchas gracias por participar. Tus respuestas se han guardado correctamente.</p>
+    <p>Este es tu código de participante. Guárdalo:</p>
+    <div class="codigo" id="codigo_final"></div>
+    <p>Ya puedes cerrar esta página.</p>
+  </section>
+
+</main>
+
+<!-- Librería oficial de Supabase (única librería externa), desde su CDN oficial.
+     Es la que sabe «hablar» con la base de datos. [VERIFICAR] la dirección en
+     la documentación de Supabase antes de publicar. -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+<script>
+/* ==============================================================
+   BLOQUE 1 · CONFIGURACIÓN
+   Estas dos líneas son las ÚNICAS que tienes que cambiar.
+   Pega entre las comillas tu URL y tu clave PÚBLICA (anon).
+   NUNCA pegues aquí la clave «service_role»: esa es secreta.
+   ============================================================== */
+const SUPABASE_URL = "https://ilesexvmrzplewtwngnb.supabase.co";
+const SUPABASE_ANON_KEY = "sb_publishable_mBJwQrtD4pLZxF40lbJzZg_5xP7aFA_";
+
+// Nombre de la tabla donde se guardan las respuestas.
+const TABLA = "informacion_general";
+
+// Nombre de la columna donde se guardaría el código de participante.
+// Tu tabla actual NO tiene esa columna, así que se deja en null y el código
+// se muestra pero NO se envía. [PENDIENTE]: si creas la columna, escribe aquí
+// su nombre entre comillas (por ejemplo "codigo_participante").
+const COLUMNA_CODIGO = null;
+
+/* ==============================================================
+   BLOQUE 2 · ATAJOS A LOS ELEMENTOS DE LA PÁGINA
+   ============================================================== */
+const $ = (id) => document.getElementById(id);
+
+const pantallas = ["pantalla1", "pantalla2", "pantalla3", "pantalla_final"];
+
+// Muestra una pantalla y oculta las demás.
+function mostrar(id) {
+  pantallas.forEach((p) => { $(p).hidden = (p !== id); });
+  window.scrollTo(0, 0);
+}
+
+/* ==============================================================
+   BLOQUE 3 · CÓDIGO DE PARTICIPANTE (al azar)
+   Se usa el generador aleatorio del navegador. Se evitan las letras
+   y números que se confunden (0/O, 1/I/L). Solo letras y números:
+   no contiene ningún dato personal.
+   ============================================================== */
+function generarCodigo() {
+  const letras = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // 31 caracteres
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  let codigo = "";
+  for (let i = 0; i < bytes.length; i++) {
+    // Se descartan los valores que darían más probabilidad a unos caracteres que a otros.
+    let b = bytes[i];
+    while (b >= 248) { // 248 = 31 × 8: múltiplo exacto de 31
+      const otro = new Uint8Array(1);
+      crypto.getRandomValues(otro);
+      b = otro[0];
+    }
+    codigo += letras[b % letras.length];
+  }
+  return codigo.slice(0, 4) + "-" + codigo.slice(4); // Ejemplo: K7PQ-M3XR
+}
+
+const CODIGO = generarCodigo();   // Una vez por visita a la página.
+$("codigo_visible").textContent = CODIGO;
+$("codigo_final").textContent = CODIGO;
+
+/* ==============================================================
+   BLOQUE 4 · PANTALLAS 1 Y 2 (consentimiento y código)
+   ============================================================== */
+// «Continuar» solo se activa si la casilla de consentimiento está marcada.
+$("casilla_consentimiento").addEventListener("change", (e) => {
+  $("btn_continuar1").disabled = !e.target.checked;
+});
+$("btn_continuar1").addEventListener("click", () => {
+  if ($("casilla_consentimiento").checked) mostrar("pantalla2");
+});
+$("btn_continuar2").addEventListener("click", () => mostrar("pantalla3"));
+
+/* ==============================================================
+   BLOQUE 5 · AVISOS DE ERROR
+   ============================================================== */
+function limpiarErrores() {
+  document.querySelectorAll(".error").forEach((p) => { p.hidden = true; p.textContent = ""; });
+  $("aviso_general").hidden = true;
+  $("aviso_general").textContent = "";
+}
+function errorCampo(nombre, texto) {
+  const p = $("error_" + nombre);
+  p.textContent = texto;
+  p.hidden = false;
+}
+function avisoGeneral(texto) {
+  const a = $("aviso_general");
+  a.textContent = texto;
+  a.hidden = false;
+  a.scrollIntoView({ behavior: "smooth", block: "center" });
+}
+
+/* ==============================================================
+   BLOQUE 6 · LECTURA Y VALIDACIÓN DE LAS RESPUESTAS
+   Devuelve la fila a guardar, o null si falta algo obligatorio.
+   Las opciones se guardan como el NÚMERO de código de tu diccionario.
+   ============================================================== */
+function leerFormulario() {
+  limpiarErrores();
+  let valido = true;
+  const fila = {};
+
+  // V1 · orientacion_sexual (obligatoria, códigos 0 a 5)
+  const v1 = $("orientacion_sexual").value;
+  if (v1 === "") { errorCampo("orientacion_sexual", "Elige una opción."); valido = false; }
+  else fila.orientacion_sexual = Number(v1);
+
+  // V2 · genero (opcional por ahora, códigos 0 a 8). Si no se elige, no se envía.
+  const v2 = $("genero").value;
+  if (v2 !== "") fila.genero = Number(v2);
+
+  // V3 · sexo_nacimiento (obligatoria, códigos 0 a 4)
+  const v3 = $("sexo_nacimiento").value;
+  if (v3 === "") { errorCampo("sexo_nacimiento", "Elige una opción."); valido = false; }
+  else fila.sexo_nacimiento = Number(v3);
+
+  // V4 · chemsex_sino (obligatoria; Sí=0, No=1 según tu diccionario)
+  const v4 = document.querySelector('input[name="chemsex_sino"]:checked');
+  if (!v4) { errorCampo("chemsex_sino", "Elige Sí o No."); valido = false; }
+  else fila.chemsex_sino = Number(v4.value);
+
+  // V5 · consientimiento_sino (obligatoria; verdadero = Sí, falso = No)
+  const v5 = document.querySelector('input[name="consientimiento_sino"]:checked');
+  if (!v5) { errorCampo("consientimiento_sino", "Elige Sí o No."); valido = false; }
+  else fila.consientimiento_sino = (v5.value === "si");
+
+  if (!valido) return null;
+
+  // Columna «consentimiento»: siempre verdadera, porque para llegar aquí
+  // se ha marcado la casilla de la pantalla 1.
+  fila.consentimiento = true;
+
+  // Código de participante: solo se envía si has indicado una columna para él.
+  if (COLUMNA_CODIGO) fila[COLUMNA_CODIGO] = CODIGO;
+
+  return fila;
+}
+
+/* ==============================================================
+   BLOQUE 7 · CONEXIÓN CON SUPABASE
+   Se desactiva todo lo que guardaría algo en el dispositivo
+   (sesiones, renovación de claves): no se usan cookies ni almacenamiento.
+   ============================================================== */
+// Traductor de envío: algunas vistas previas (editores, visores) pasan los
+// mensajes entre ventanas y no pueden copiar el objeto «Headers». Aquí se
+// convierte a un formato simple antes de enviar. En un navegador normal
+// no cambia nada.
+function fetchSeguro(url, opciones) {
+  const o = Object.assign({}, opciones || {});
+  if (typeof Headers !== "undefined" && o.headers instanceof Headers) {
+    const simples = {};
+    o.headers.forEach((valor, nombre) => { simples[nombre] = valor; });
+    o.headers = simples;
+  }
+  return fetch(url, o);
+}
+
+let cliente = null;
+function obtenerCliente() {
+  if (cliente) return cliente;
+  if (!window.supabase || !window.supabase.createClient) {
+    throw new Error("libreria_no_cargada");
+  }
+  cliente = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+    global: { fetch: fetchSeguro }
+  });
+  return cliente;
+}
+
+/* ==============================================================
+   BLOQUE 8 · ENVÍO
+   Se valida, se desactiva el botón, se inserta UNA fila y se muestra
+   la confirmación. Si algo falla: mensaje en español, lo escrito se
+   conserva y el botón vuelve a activarse para reintentar.
+   La página NO pide que se le devuelva lo guardado (eso sería leer,
+   y la tabla solo permite insertar).
+   ============================================================== */
+let enviando = false;   // Evita doble envío por doble pulsación.
+let enviado = false;    // Tras un envío correcto, no se puede reenviar.
+
+$("formulario").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (enviando || enviado) return;
+
+  const fila = leerFormulario();
+  if (!fila) {
+    avisoGeneral("Faltan respuestas obligatorias. Revisa las preguntas marcadas en rojo.");
+    return;
+  }
+
+  // Sin consentimiento en la pregunta V5, no se guarda nada.
+  // [PENDIENTE]: decisión por defecto; confírmala con tu comité de ética.
+  if (fila.consientimiento_sino === false) {
+    errorCampo("consientimiento_sino", "Sin tu consentimiento no podemos guardar tus respuestas.");
+    avisoGeneral("Has indicado que no consientes el uso de tus datos, así que no se ha enviado nada. Si ha sido un error, cambia tu respuesta.");
+    return;
+  }
+
+  // Comprobación de que has pegado la URL y la clave.
+  if (SUPABASE_URL.startsWith("PEGA_AQUI") || SUPABASE_ANON_KEY.startsWith("PEGA_AQUI")) {
+    avisoGeneral("Esta página aún no está configurada: falta pegar la dirección y la clave pública del proyecto.");
+    return;
+  }
+
+  enviando = true;
+  const boton = $("btn_enviar");
+  boton.disabled = true;
+  boton.textContent = "Enviando…";
+
+  try {
+    const { error } = await obtenerCliente().from(TABLA).insert([fila]);
+    if (error) throw error;
+
+    // Todo bien: se muestra la confirmación y ya no se puede reenviar.
+    enviado = true;
+    mostrar("pantalla_final");
+  } catch (err) {
+    // Solo se escribe el tipo de fallo en la consola, nunca las respuestas.
+    console.error("Fallo en el envío:", err && err.message ? err.message : err);
+    avisoGeneral("No se han podido enviar tus respuestas. Revisa tu conexión a internet y pulsa «Enviar» otra vez. Lo que has escrito sigue aquí.");
+    boton.disabled = false;
+    boton.textContent = "Enviar";
+  } finally {
+    enviando = false;
+  }
+});
+</script>
+</body>
+</html>
